@@ -18,3 +18,5 @@ jobs:
       - run: blood check
       - run: blood test
       - run: blood lint
+      - run: blood build -o blood-memory
+      - run: python3 tests/e2e.py ./blood-memory

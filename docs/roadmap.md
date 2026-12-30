@@ -640,7 +640,7 @@ blood build -o blood-memory && python3 tests/e2e.py ./blood-memory
 
 ### 4.4 Test two apps at once
 
-- [ ] Task done
+- [x] Task done
 
 **Goal:** Claude Desktop and Claude Code can both be open.
 

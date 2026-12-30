@@ -285,6 +285,24 @@ class CrashTest(ServerTest):
         self.assertTrue(os.path.exists(os.path.join(folder, "memory.db")))
 
 
+class SharingTest(ServerTest):
+    def test_two_apps_share_one_memory(self):
+        desktop = self.start()
+        code = self.start()
+        desktop.connect()
+        code.connect()
+        for i in range(20):
+            desktop.call_text("remember", {"title": f"Desktop {i}", "body": f"desktopnote{i} from Claude Desktop"})
+            code.call_text("remember", {"title": f"Code {i}", "body": f"codenote{i} from Claude Code"})
+
+        self.assertIn("#40 Code 19", desktop.call_text("recall", {"query": "codenote19"}))
+        self.assertIn("#39 Desktop 19", code.call_text("recall", {"query": "desktopnote19"}))
+        self.assertEqual(len(code.call_text("list_memories", {"limit": 50}).split("\n\n")), 40)
+        self.assertEqual(desktop.close(), 0)
+        self.assertEqual(code.close(), 0)
+        self.assertEqual(desktop.stderr + code.stderr, [])
+
+
 def main():
     global BINARY
     if len(sys.argv) < 2:
