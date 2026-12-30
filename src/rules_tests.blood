@@ -107,10 +107,80 @@ test "does not warn about a title from another project" {
     }
 }
 
+test "returns 10 results unless asked for more" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        memory.storage.setup()?
+        for i in 0..12u64 {
+            let _ = remember(memory.storage.NewMemory { title: "Note ${i}", body: "same word" })?
+        }
+        assert recall("same", .None)?.len() == 10
+        assert recall("same", .Some(50))?.len() == 12
+        assert recent(.None, .None, .None)?.len() == 10
+        assert recent(.None, .None, .Some(50))?.len() == 12
+    }
+}
+
+test "accepts limits from 1 to 50" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        memory.storage.setup()?
+        let _ = remember(memory.storage.NewMemory { title: "First", body: "same word" })?
+        let _ = remember(memory.storage.NewMemory { title: "Second", body: "same word" })?
+        assert recall("same", .Some(1))?.len() == 1
+        assert recall("same", .Some(50))?.len() == 2
+        assert recent(.None, .None, .Some(1))?.len() == 1
+    }
+}
+
+test "rejects a limit outside 1 to 50" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        memory.storage.setup()?
+        assert recall_rejection("same", .Some(0))? == "limit is 0, it must be from 1 to 50"
+        assert recall_rejection("same", .Some(51))? == "limit is 51, it must be from 1 to 50"
+        assert recall_rejection("same", .Some(-1))? == "limit is -1, it must be from 1 to 50"
+        assert recent_rejection(.None, .Some(0))? == "limit is 0, it must be from 1 to 50"
+    }
+}
+
+test "rejects a search of only spaces" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        memory.storage.setup()?
+        assert recall_rejection("   ", .None)? == "query is empty"
+    }
+}
+
+test "rejects an unknown kind in a list" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        memory.storage.setup()?
+        assert recent_rejection(.Some("idea"), .None)? == "kind must be note, decision, preference or task, not \"idea\""
+    }
+}
+
 /// Returns the message `remember` rejects `entry` with, or an empty text if it was saved.
 priv fn rejection(entry: memory.storage.NewMemory) -> str needs { sql.Db } fails { sql.Error } {
     try {
         let _ = remember(entry)?
+        ""
+    } catch {
+        Rejected { message } => message,
+        _ => ?
+    }
+}
+
+/// Returns the message `recall` rejects the search with, or an empty text if it ran.
+priv fn recall_rejection(query: str, limit: Option<i64>) -> str needs { sql.Db } fails { sql.Error } {
+    try {
+        let _ = recall(query, limit)?
+        ""
+    } catch {
+        Rejected { message } => message,
+        _ => ?
+    }
+}
+
+/// Returns the message `recent` rejects the list with, or an empty text if it ran.
+priv fn recent_rejection(kind: Option<str>, limit: Option<i64>) -> str needs { sql.Db } fails { sql.Error } {
+    try {
+        let _ = recent(.None, kind, limit)?
         ""
     } catch {
         Rejected { message } => message,

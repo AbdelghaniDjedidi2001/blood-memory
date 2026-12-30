@@ -6,6 +6,10 @@ namespace memory.rules
 
 pub const MAX_TITLE_CHARS: u64 = 200
 pub const MAX_BODY_CHARS: u64 = 10_000
+/// How many results `recall` and `recent` return when the caller doesn't say.
+pub const DEFAULT_LIMIT: i64 = 10
+/// The most results `recall` and `recent` return, so a search can't flood the chat.
+pub const MAX_LIMIT: i64 = 50
 
 /// A problem the caller can fix. `message` is safe to show to the AI app.
 @derive(Eq, Show)
@@ -41,6 +45,25 @@ pub fn remember(entry: memory.storage.NewMemory) -> Saved needs { sql.Db } fails
     Saved { memory: saved, same_title_as: older.map() { move m => m.id } }
 }
 
+/// Finds memories that contain the words in `query`, best matches first.
+pub fn recall(query: str, limit: Option<i64>) -> Vec<memory.storage.Memory> needs { sql.Db } fails { Rejected, sql.Error } {
+    let words = query.trim()
+    if words.is_empty() {
+        fail Rejected { message: "query is empty" }
+    }
+    let count = check_limit(limit)?
+    memory.storage.recall(words, count)?
+}
+
+/// Returns recent memories, newest change first. `.None` means any project or any kind.
+pub fn recent(project: Option<str>, kind: Option<str>, limit: Option<i64>) -> Vec<memory.storage.Memory> needs { sql.Db } fails { Rejected, sql.Error } {
+    if kind is .Some(k) {
+        check_kind(k)?
+    }
+    let count = check_limit(limit)?
+    memory.storage.recent(project, kind, count)?
+}
+
 /// Rejects empty text and text with more than `limit` characters. `field` names it in the message.
 priv fn check_text(field: str, text: str, limit: u64) fails { Rejected } {
     if text.is_empty() {
@@ -58,4 +81,17 @@ priv fn check_kind(kind: str) fails { Rejected } {
         "note" | "decision" | "preference" | "task" => {},
         _ => fail Rejected { message: "kind must be note, decision, preference or task, not \"${kind}\"" },
     }
+}
+
+/// Returns the limit, or `DEFAULT_LIMIT` if there is none. A limit outside 1 to `MAX_LIMIT` is
+/// rejected rather than quietly changed, so the caller knows what it gets.
+priv fn check_limit(limit: Option<i64>) -> i64 fails { Rejected } {
+    let count = match limit {
+        .Some(n) => n,
+        .None => DEFAULT_LIMIT,
+    }
+    if count < 1 || count > MAX_LIMIT {
+        fail Rejected { message: "limit is ${count}, it must be from 1 to ${MAX_LIMIT}" }
+    }
+    count
 }

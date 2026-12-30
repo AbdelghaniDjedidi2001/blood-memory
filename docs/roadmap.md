@@ -367,7 +367,7 @@ pub fn remember(entry: memory.storage.NewMemory) -> Saved needs { sql.Db } fails
 
 ### 2.4 Limit how many results come back
 
-- [ ] Task done
+- [x] Task done
 
 **Goal:** a search can't flood the chat.
 
