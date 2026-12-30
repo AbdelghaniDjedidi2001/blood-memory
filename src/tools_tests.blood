@@ -24,3 +24,124 @@ test "uses the limits of the rules in the schemas" {
         assert text.contains("\"additionalProperties\":false")
     }
 }
+
+test "saves, searches, forgets and lists" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        memory.storage.setup()?
+        let session = ready_session()?
+        let saved = call(mut session, "remember", r#"{"title":"Database choice","body":"We chose SQLite","kind":"decision","project":"shop"}"#)?
+        assert !saved.is_error()
+        assert text_of(saved) == "Saved as memory 1."
+
+        let found = call(mut session, "recall", r#"{"query":"sqlite"}"#)?
+        let found_text = text_of(found)
+        assert found_text.starts_with("#1 Database choice (decision, project shop, updated ")
+        assert found_text.ends_with(" UTC)\nWe chose SQLite")
+
+        let _ = call(mut session, "remember", r#"{"title":"Opening hours","body":"Nine to five"}"#)?
+        let listed = text_of(call(mut session, "list_memories", r#"{}"#)?)
+        assert listed.starts_with("#2 Opening hours (note, updated ")
+        assert listed.contains("\n\n#1 Database choice")
+
+        let forgot = call(mut session, "forget", r#"{"id":1}"#)?
+        assert !forgot.is_error()
+        assert text_of(forgot) == "Forgot memory 1."
+        assert text_of(call(mut session, "recall", r#"{"query":"sqlite"}"#)?) == "No memories found."
+        let only_project = text_of(call(mut session, "list_memories", r#"{"project":"shop","kind":"decision","limit":5}"#)?)
+        assert only_project == "No memories found."
+    }
+}
+
+test "updates a memory by its id" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        memory.storage.setup()?
+        let session = ready_session()?
+        let _ = call(mut session, "remember", r#"{"title":"Hours","body":"Nine to five"}"#)?
+        let updated = call(mut session, "update_memory", r#"{"id":1,"title":"Hours","body":"Ten to six"}"#)?
+        assert !updated.is_error()
+        assert text_of(updated).starts_with("Updated memory 1.\n#1 Hours (note, updated ")
+        assert text_of(updated).ends_with("\nTen to six")
+    }
+}
+
+test "names a missing argument" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        memory.storage.setup()?
+        let session = ready_session()?
+        let result = call(mut session, "remember", r#"{"title":"No body"}"#)?
+        assert result.is_error()
+        assert text_of(result).contains("body")
+    }
+}
+
+test "rejects an unknown argument" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        memory.storage.setup()?
+        let session = ready_session()?
+        let result = call(mut session, "recall", r#"{"query":"x","colour":"red"}"#)?
+        assert result.is_error()
+        assert text_of(result).contains("colour")
+    }
+}
+
+test "names an unknown id" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        memory.storage.setup()?
+        let session = ready_session()?
+        let result = call(mut session, "forget", r#"{"id":9}"#)?
+        assert result.is_error()
+        assert text_of(result) == "no memory with id 9"
+        let update = call(mut session, "update_memory", r#"{"id":9,"title":"A","body":"B"}"#)?
+        assert text_of(update) == "no memory with id 9"
+    }
+}
+
+test "passes on the rules' rejections" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        memory.storage.setup()?
+        let session = ready_session()?
+        let result = call(mut session, "recall", r#"{"query":"x","limit":999}"#)?
+        assert result.is_error()
+        assert text_of(result) == "limit is 999, it must be from 1 to 50"
+    }
+}
+
+test "warns about a repeated title" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        memory.storage.setup()?
+        let session = ready_session()?
+        let _ = call(mut session, "remember", r#"{"title":"Hours","body":"Nine to five","project":"shop"}"#)?
+        let second = call(mut session, "remember", r#"{"title":"hours","body":"Ten to six","project":"shop"}"#)?
+        assert !second.is_error()
+        assert text_of(second).starts_with("Saved as memory 2. Memory 1 has the same title")
+    }
+}
+
+/// A session that has finished the MCP handshake, as an AI app leaves it.
+priv fn ready_session() -> mcp.Session fails { mcp.Error } {
+    let session = mcp.Session.new(mcp.Session.Config.new("blood-memory", "test"), catalog()?)?
+    let _ = session.feed(r#"{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test","version":"0"}}}"#)
+    let _ = session.feed(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#)
+    let _ = session.take_outbound()
+    session
+}
+
+/// Sends one `tools/call` through the session and runs it with `handle`.
+priv fn call(mut session: mcp.Session, name: str, arguments: str) -> mcp.Tool.Result needs { sql.Db } fails { sql.Error } {
+    let request = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"${name}\",\"arguments\":${arguments}}}"
+    let .Some(.CallTool(tool_call)) = session.feed(request) else {
+        return mcp.Tool.Result.error("the session did not pass on the call")
+    }
+    let result = handle(tool_call)?
+    let _ = session.reply_tool(tool_call.id, result.clone())
+    let _ = session.take_outbound()
+    result
+}
+
+/// The text of the first block of a result.
+priv fn text_of(result: mcp.Tool.Result) -> str {
+    if result.content[0] is .Text(text) {
+        return text.clone()
+    }
+    ""
+}

@@ -500,7 +500,7 @@ pub fn database_path() -> str needs { std.sys.Env, std.sys.Fs } fails { std.sys.
 
 ### 3.4 Run a tool call
 
-- [ ] Task done
+- [x] Task done
 
 **Goal:** a tool call reaches the rules layer and comes back as readable text.
 

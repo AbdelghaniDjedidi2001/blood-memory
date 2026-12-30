@@ -49,6 +49,123 @@ pub fn catalog() -> mcp.Catalog fails { mcp.Error } {
     ])?
 }
 
+/// Runs one tool call and returns the reply for the AI app.
+///
+/// Bad arguments and rejected input come back as error results, so the AI app can read the message
+/// and try again. A database failure is passed on: the server decides what to do with it.
+pub fn handle(call: mcp.Tool.Call) -> mcp.Tool.Result needs { sql.Db } fails { sql.Error } {
+    try {
+        run(call)?
+    } catch {
+        memory.rules.Rejected { message } => mcp.Tool.Result.error(message),
+        _ => ?
+    }
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+priv struct RememberArgs {
+    title: str
+    body: str
+    @std.Json(default: true) kind: Option<str>
+    @std.Json(default: true) project: Option<str>
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+priv struct RecallArgs {
+    query: str
+    @std.Json(default: true) limit: Option<i64>
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+priv struct ListArgs {
+    @std.Json(default: true) project: Option<str>
+    @std.Json(default: true) kind: Option<str>
+    @std.Json(default: true) limit: Option<i64>
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+priv struct UpdateArgs {
+    id: i64
+    title: str
+    body: str
+}
+
+@derive(std.Json, Copy)
+@std.Json(deny_unknown_fields)
+priv struct ForgetArgs {
+    id: i64
+}
+
+priv fn run(call: mcp.Tool.Call) -> mcp.Tool.Result needs { sql.Db } fails { memory.rules.Rejected, sql.Error } {
+    match call.name {
+        "remember" => {
+            let args = arguments<RememberArgs>(call)?
+            let saved = memory.rules.remember(memory.storage.NewMemory {
+                title: args.title,
+                body: args.body,
+                kind: args.kind.unwrap_or("note"),
+                project: args.project.unwrap_or(""),
+            })?
+            let reply = "Saved as memory ${saved.memory.id}."
+            if saved.same_title_as is .Some(older) {
+                reply.push(" Memory ${older} has the same title in this project. If the new one replaces it, use update_memory on ${older} next time, and forget ${saved.memory.id} if the user agrees.")
+            }
+            mcp.Tool.Result.text(reply)
+        },
+        "recall" => {
+            let args = arguments<RecallArgs>(call)?
+            mcp.Tool.Result.text(describe_all(memory.rules.recall(args.query, args.limit)?))
+        },
+        "list_memories" => {
+            let args = arguments<ListArgs>(call)?
+            mcp.Tool.Result.text(describe_all(memory.rules.recent(args.project, args.kind, args.limit)?))
+        },
+        "update_memory" => {
+            let args = arguments<UpdateArgs>(call)?
+            let updated = memory.rules.update(args.id, args.title, args.body)?
+            mcp.Tool.Result.text("Updated memory ${updated.id}.\n${describe(updated)}")
+        },
+        "forget" => {
+            let args = arguments<ForgetArgs>(call)?
+            memory.rules.forget(args.id)?
+            mcp.Tool.Result.text("Forgot memory ${args.id}.")
+        },
+        _ => fail memory.rules.Rejected { message: "unknown tool ${call.name}" },
+    }
+}
+
+/// Reads the arguments of a call. Wrong JSON becomes a rejection that names the field.
+priv fn arguments<T: std.Json>(call: mcp.Tool.Call) -> T fails { memory.rules.Rejected } {
+    try {
+        call.decode<T>()?
+    } catch {
+        bad => fail memory.rules.Rejected { message: bad.format() },
+    }
+}
+
+/// One memory per paragraph, or `No memories found.`.
+priv fn describe_all(found: Vec<memory.storage.Memory>) -> str {
+    if found.is_empty() {
+        return "No memories found."
+    }
+    let parts: Vec<str> = []
+    for m in found {
+        parts.push(describe(m))
+    }
+    std.text.join(parts, "\n\n")
+}
+
+/// The id first, because `update_memory` and `forget` need it, then the details and the body:
+/// `#1 Database choice (decision, project shop, updated 2026-12-30 21:02:32 UTC)`.
+priv fn describe(m: memory.storage.Memory) -> str {
+    let project = if m.project.is_empty() { "" } else { ", project ${m.project}" }
+    "#${m.id} ${m.title} (${m.kind}${project}, updated ${m.updated_at} UTC)\n${m.body}"
+}
+
 /// Fills the limits from `memory.rules` into a schema, so the two can't drift apart.
 priv fn schema(template: str) -> mcp.Schema fails { mcp.Error } {
     let filled = template
