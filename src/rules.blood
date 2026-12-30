@@ -26,6 +26,7 @@ pub fn remember(entry: memory.storage.NewMemory) -> Saved needs { sql.Db } fails
     let body = entry.body.trim()
     check_text("title", title, MAX_TITLE_CHARS)?
     check_text("body", body, MAX_BODY_CHARS)?
+    check_kind(entry.kind)?
     let saved = memory.storage.remember(memory.storage.NewMemory {
         title,
         body,
@@ -43,5 +44,13 @@ priv fn check_text(field: str, text: str, limit: u64) fails { Rejected } {
     let count = std.text.char_count(text)
     if count > limit {
         fail Rejected { message: "${field} is ${count} characters, the limit is ${limit}" }
+    }
+}
+
+/// Accepts the four kinds of memory, in exact lowercase.
+priv fn check_kind(kind: str) fails { Rejected } {
+    match kind {
+        "note" | "decision" | "preference" | "task" => {},
+        _ => fail Rejected { message: "kind must be note, decision, preference or task, not \"${kind}\"" },
     }
 }

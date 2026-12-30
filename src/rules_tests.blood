@@ -66,6 +66,27 @@ test "removes spaces around the text" {
     }
 }
 
+test "saves each of the four kinds" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        memory.storage.setup()?
+        for kind in ["note", "decision", "preference", "task"] {
+            let saved = remember(memory.storage.NewMemory { title: "A ${kind}", body: "Something", kind: kind.clone() })?
+            assert saved.memory.kind == kind
+        }
+    }
+}
+
+test "rejects an unknown kind" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        memory.storage.setup()?
+        let allowed = "kind must be note, decision, preference or task"
+        assert rejection(memory.storage.NewMemory { title: "Idea", body: "Something", kind: "idea" })? == "${allowed}, not \"idea\""
+        assert rejection(memory.storage.NewMemory { title: "Idea", body: "Something", kind: "Note" })? == "${allowed}, not \"Note\""
+        assert rejection(memory.storage.NewMemory { title: "Idea", body: "Something", kind: "" })? == "${allowed}, not \"\""
+        assert memory.storage.recent(.None, .None, 10)?.is_empty()
+    }
+}
+
 /// Returns the message `remember` rejects `entry` with, or an empty text if it was saved.
 priv fn rejection(entry: memory.storage.NewMemory) -> str needs { sql.Db } fails { sql.Error } {
     try {

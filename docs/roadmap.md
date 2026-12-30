@@ -334,7 +334,7 @@ pub fn remember(entry: memory.storage.NewMemory) -> Saved needs { sql.Db } fails
 
 ### 2.2 Accept known kinds only
 
-- [ ] Task done
+- [x] Task done
 
 **Goal:** `kind` is `note`, `decision`, `preference` or `task`.
 
