@@ -113,6 +113,57 @@ test "returns no more results than the limit" {
     }
 }
 
+test "lists every memory, newest first" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        setup()?
+        let first = remember(NewMemory { title: "First", body: "One" })?
+        let second = remember(NewMemory { title: "Second", body: "Two", project: "shop" })?
+        let third = remember(NewMemory { title: "Third", body: "Three", kind: "task" })?
+        let listed = recent(.None, .None, 10)?
+        assert listed.len() == 3
+        assert listed[0].id == third.id
+        assert listed[1].id == second.id
+        assert listed[2].id == first.id
+    }
+}
+
+test "lists the memories of one project and kind" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        setup()?
+        let _ = remember(NewMemory { title: "Hours", body: "Nine to five", project: "shop" })?
+        let task = remember(NewMemory { title: "Order coffee", body: "Before Monday", kind: "task", project: "shop" })?
+        let _ = remember(NewMemory { title: "Order tea", body: "Before Monday", kind: "task", project: "home" })?
+        assert recent(.Some("shop"), .None, 10)?.len() == 2
+        let tasks = recent(.Some("shop"), .Some("task"), 10)?
+        assert tasks.len() == 1
+        assert tasks[0] == task
+        assert recent(.None, .Some("task"), 10)?.len() == 2
+    }
+}
+
+test "lists only the newest memory with a limit of 1" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        setup()?
+        let _ = remember(NewMemory { title: "First", body: "One" })?
+        let newest = remember(NewMemory { title: "Second", body: "Two" })?
+        let listed = recent(.None, .None, 1)?
+        assert listed.len() == 1
+        assert listed[0] == newest
+    }
+}
+
+test "does not list a forgotten memory" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        setup()?
+        let kept = remember(NewMemory { title: "Kept", body: "Still here" })?
+        let gone = remember(NewMemory { title: "Gone", body: "Not here" })?
+        let _ = forget(gone.id)?
+        let listed = recent(.None, .None, 10)?
+        assert listed.len() == 1
+        assert listed[0] == kept
+    }
+}
+
 test "keeps memories after the database is closed" {
     provide { std.sys.Host } {
         let dir = std.r#test.TempDir.with_prefix("blood-memory")?

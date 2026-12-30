@@ -232,7 +232,7 @@ pub fn forget(id: i64) -> bool needs { sql.Db } fails { sql.Error }
 
 ### 1.3 List recent notes
 
-- [ ] Task done
+- [x] Task done
 
 **Goal:** the function behind the `list_memories` tool.
 

@@ -91,6 +91,16 @@ pub fn recall(query: str, limit: i64) -> Vec<Memory> needs { sql.Db } fails { sq
     )?
 }
 
+/// Returns recent memories, newest change first. `.None` means any project or any kind.
+///
+/// Memories saved in the same second have equal times, so the newest id comes first among them.
+pub fn recent(project: Option<str>, kind: Option<str>, limit: i64) -> Vec<Memory> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<Memory>(
+        "SELECT id, title, body, kind, project, created_at, updated_at FROM memories WHERE deleted_at IS NULL AND (? IS NULL OR project = ?) AND (? IS NULL OR kind = ?) ORDER BY updated_at DESC, id DESC LIMIT ?",
+        [optional_text(project), optional_text(project), optional_text(kind), optional_text(kind), sql.int(limit)],
+    )?
+}
+
 /// Replaces the title and body of a memory and returns it. Returns `.None` if the id is unknown
 /// or the memory was forgotten.
 pub fn update(id: i64, title: str, body: str) -> Option<Memory> needs { sql.Db } fails { sql.Error } {
@@ -108,6 +118,14 @@ pub fn forget(id: i64) -> bool needs { sql.Db } fails { sql.Error } {
         [sql.int(id)],
     )?
     changed > 0
+}
+
+/// Turns `.None` into SQL `NULL`, for filters that may be left out.
+priv fn optional_text(value: Option<str>) -> sql.Val {
+    match value {
+        .Some(text) => sql.text(text),
+        .None => sql.null(),
+    }
 }
 
 /// Quotes each word, so search text such as `don't` or `a-b` is never read as search syntax.
