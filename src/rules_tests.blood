@@ -155,6 +155,44 @@ test "rejects an unknown kind in a list" {
     }
 }
 
+test "updates a memory with trimmed text" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        memory.storage.setup()?
+        let saved = remember(memory.storage.NewMemory { title: "Hours", body: "Nine to five" })?
+        let updated = update(saved.memory.id, " Hours ", " Ten to six ")?
+        assert updated.id == saved.memory.id
+        assert updated.body == "Ten to six"
+    }
+}
+
+test "names an unknown id" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        memory.storage.setup()?
+        assert update_rejection(42, "Hours", "Nine to five")? == "no memory with id 42"
+        assert forget_rejection(42)? == "no memory with id 42"
+    }
+}
+
+test "forgets a memory once" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        memory.storage.setup()?
+        let saved = remember(memory.storage.NewMemory { title: "Hours", body: "Nine to five" })?
+        forget(saved.memory.id)?
+        assert forget_rejection(saved.memory.id)? == "no memory with id ${saved.memory.id}"
+    }
+}
+
+test "keeps the old text when an update is rejected" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        memory.storage.setup()?
+        let saved = remember(memory.storage.NewMemory { title: "Hours", body: "Nine to five" })?
+        assert update_rejection(saved.memory.id, "Hours", "  ")? == "body is empty"
+        let listed = recent(.None, .None, .None)?
+        assert listed.len() == 1
+        assert listed[0].body == "Nine to five"
+    }
+}
+
 /// Returns the message `remember` rejects `entry` with, or an empty text if it was saved.
 priv fn rejection(entry: memory.storage.NewMemory) -> str needs { sql.Db } fails { sql.Error } {
     try {
@@ -181,6 +219,28 @@ priv fn recall_rejection(query: str, limit: Option<i64>) -> str needs { sql.Db }
 priv fn recent_rejection(kind: Option<str>, limit: Option<i64>) -> str needs { sql.Db } fails { sql.Error } {
     try {
         let _ = recent(.None, kind, limit)?
+        ""
+    } catch {
+        Rejected { message } => message,
+        _ => ?
+    }
+}
+
+/// Returns the message `update` rejects the change with, or an empty text if it was saved.
+priv fn update_rejection(id: i64, title: str, body: str) -> str needs { sql.Db } fails { sql.Error } {
+    try {
+        let _ = update(id, title, body)?
+        ""
+    } catch {
+        Rejected { message } => message,
+        _ => ?
+    }
+}
+
+/// Returns the message `forget` rejects the id with, or an empty text if it was forgotten.
+priv fn forget_rejection(id: i64) -> str needs { sql.Db } fails { sql.Error } {
+    try {
+        forget(id)?
         ""
     } catch {
         Rejected { message } => message,

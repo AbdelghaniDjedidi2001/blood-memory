@@ -45,6 +45,25 @@ pub fn remember(entry: memory.storage.NewMemory) -> Saved needs { sql.Db } fails
     Saved { memory: saved, same_title_as: older.map() { move m => m.id } }
 }
 
+/// Checks the new title and body the same way as `remember`, then saves them.
+pub fn update(id: i64, title: str, body: str) -> memory.storage.Memory needs { sql.Db } fails { Rejected, sql.Error } {
+    let new_title = title.trim()
+    let new_body = body.trim()
+    check_text("title", new_title, MAX_TITLE_CHARS)?
+    check_text("body", new_body, MAX_BODY_CHARS)?
+    let .Some(updated) = memory.storage.update(id, new_title, new_body)? else {
+        fail unknown_id(id)
+    }
+    updated
+}
+
+/// Hides a memory from searches and lists.
+pub fn forget(id: i64) needs { sql.Db } fails { Rejected, sql.Error } {
+    if !memory.storage.forget(id)? {
+        fail unknown_id(id)
+    }
+}
+
 /// Finds memories that contain the words in `query`, best matches first.
 pub fn recall(query: str, limit: Option<i64>) -> Vec<memory.storage.Memory> needs { sql.Db } fails { Rejected, sql.Error } {
     let words = query.trim()
@@ -62,6 +81,11 @@ pub fn recent(project: Option<str>, kind: Option<str>, limit: Option<i64>) -> Ve
     }
     let count = check_limit(limit)?
     memory.storage.recent(project, kind, count)?
+}
+
+/// The rejection for an id that doesn't exist or was forgotten.
+priv fn unknown_id(id: i64) -> Rejected {
+    Rejected { message: "no memory with id ${id}" }
 }
 
 /// Rejects empty text and text with more than `limit` characters. `field` names it in the message.

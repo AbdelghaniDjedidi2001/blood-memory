@@ -392,7 +392,7 @@ pub fn recent(project: Option<str>, kind: Option<str>, limit: Option<i64>) -> Ve
 
 ### 2.5 Update and forget with clear errors
 
-- [ ] Task done
+- [x] Task done
 
 **Goal:** a wrong id gives a message the AI app can act on.
 
