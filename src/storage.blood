@@ -12,6 +12,10 @@ pub struct Memory {
     pub body: str
     pub kind: str
     pub project: str
+    /// When the memory was saved, in UTC, as `YYYY-MM-DD HH:MM:SS`.
+    pub created_at: str
+    /// When the title or body last changed, in UTC, as `YYYY-MM-DD HH:MM:SS`.
+    pub updated_at: str
 }
 
 /// What the caller fills in to save a memory.
@@ -59,7 +63,7 @@ pub fn setup() needs { sql.Db } fails { sql.Error } {
 /// Saves a memory and returns it with its new id.
 pub fn remember(entry: NewMemory) -> Memory needs { sql.Db } fails { sql.Error } {
     sql.returning_one<Memory>(
-        "INSERT INTO memories(title, body, kind, project) VALUES(?, ?, ?, ?) RETURNING id, title, body, kind, project",
+        "INSERT INTO memories(title, body, kind, project) VALUES(?, ?, ?, ?) RETURNING id, title, body, kind, project, created_at, updated_at",
         [sql.text(entry.title), sql.text(entry.body), sql.text(entry.kind), sql.text(entry.project)],
     )?
 }
@@ -74,7 +78,7 @@ pub fn recall(query: str, limit: i64) -> Vec<Memory> needs { sql.Db } fails { sq
         return []
     }
     let found = sql.query_as<Memory>(
-        "SELECT m.id AS id, m.title AS title, m.body AS body, m.kind AS kind, m.project AS project FROM memories_fts JOIN memories m ON m.id = memories_fts.rowid WHERE memories_fts MATCH ? AND m.deleted_at IS NULL ORDER BY bm25(memories_fts) LIMIT ?",
+        "SELECT m.id AS id, m.title AS title, m.body AS body, m.kind AS kind, m.project AS project, m.created_at AS created_at, m.updated_at AS updated_at FROM memories_fts JOIN memories m ON m.id = memories_fts.rowid WHERE memories_fts MATCH ? AND m.deleted_at IS NULL ORDER BY bm25(memories_fts) LIMIT ?",
         [sql.text(words), sql.int(limit)],
     )?
     if !found.is_empty() {
@@ -82,7 +86,7 @@ pub fn recall(query: str, limit: i64) -> Vec<Memory> needs { sql.Db } fails { sq
     }
     let part = match_part(query)
     sql.query_as<Memory>(
-        "SELECT id, title, body, kind, project FROM memories WHERE deleted_at IS NULL AND (title LIKE ? ESCAPE '!' OR body LIKE ? ESCAPE '!') ORDER BY updated_at DESC, id DESC LIMIT ?",
+        "SELECT id, title, body, kind, project, created_at, updated_at FROM memories WHERE deleted_at IS NULL AND (title LIKE ? ESCAPE '!' OR body LIKE ? ESCAPE '!') ORDER BY updated_at DESC, id DESC LIMIT ?",
         [sql.text(part), sql.text(part), sql.int(limit)],
     )?
 }

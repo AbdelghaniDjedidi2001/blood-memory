@@ -187,7 +187,7 @@ All work is in `src/storage.blood` and `src/storage_tests.blood`.
 
 ### 1.1 Return the times of a note
 
-- [ ] Task done
+- [x] Task done
 
 **Goal:** every `Memory` includes when it was created and last changed.
 

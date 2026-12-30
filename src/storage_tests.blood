@@ -10,6 +10,22 @@ test "finds a memory by a word in its body" {
     }
 }
 
+test "a new memory has its creation time" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        setup()?
+        let saved = remember(NewMemory { title: "Opening hours", body: "Nine to five" })?
+        assert char_count(saved.created_at) == 19
+    }
+}
+
+test "a new memory was last changed when it was created" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        setup()?
+        let saved = remember(NewMemory { title: "Opening hours", body: "Nine to five" })?
+        assert saved.created_at == saved.updated_at
+    }
+}
+
 test "ignores accents when searching" {
     provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
         setup()?
@@ -90,4 +106,12 @@ priv fn reopen_count(path: str) -> u64 needs { std.sys.Fs, std.sys.Clock, std.sy
         setup()?
         recall("tomorrow", 10)?.len()
     }
+}
+
+priv fn char_count(s: str) -> u64 {
+    let n: u64 = 0
+    for _ in s.chars() {
+        n = n + 1
+    }
+    n
 }
