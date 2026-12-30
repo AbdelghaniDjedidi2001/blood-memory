@@ -24,9 +24,9 @@ pub fn main() needs { std.sys.Stdio } fails { sql.Error, std.sys.IoError } {
         show("sqlite")?
         show("reunion")?
         show("مورد")?
-        memory.storage.update(choice.id, "Database choice", "We chose SQLite and tested it")?
+        let _ = memory.storage.update(choice.id, "Database choice", "We chose SQLite and tested it")?
         show("tested")?
-        memory.storage.forget(choice.id)?
+        let _ = memory.storage.forget(choice.id)?
         show("tested")?
     }
 }

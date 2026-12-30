@@ -62,7 +62,7 @@ test "searches the new text after an update" {
     provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
         setup()?
         let saved = remember(NewMemory { title: "Database choice", body: "We chose SQLite", kind: "decision" })?
-        update(saved.id, "Database choice", "We moved to Postgres")?
+        let _ = update(saved.id, "Database choice", "We moved to Postgres")?
         assert recall("sqlite", 10)?.len() == 0
         assert recall("postgres", 10)?.len() == 1
     }
@@ -72,8 +72,34 @@ test "hides a forgotten memory" {
     provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
         setup()?
         let saved = remember(NewMemory { title: "Old idea", body: "Sell umbrellas" })?
-        forget(saved.id)?
+        let _ = forget(saved.id)?
         assert recall("umbrellas", 10)?.len() == 0
+    }
+}
+
+test "reports an unknown id" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        setup()?
+        assert update(99, "Title", "Body")?.is_none()
+        assert !forget(99)?
+    }
+}
+
+test "forgets a memory only once" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        setup()?
+        let saved = remember(NewMemory { title: "Old idea", body: "Sell umbrellas" })?
+        assert forget(saved.id)?
+        assert !forget(saved.id)?
+    }
+}
+
+test "does not update a forgotten memory" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        setup()?
+        let saved = remember(NewMemory { title: "Old idea", body: "Sell umbrellas" })?
+        let _ = forget(saved.id)?
+        assert update(saved.id, "New idea", "Sell raincoats")?.is_none()
     }
 }
 

@@ -206,7 +206,7 @@ All work is in `src/storage.blood` and `src/storage_tests.blood`.
 
 ### 1.2 Report an unknown id
 
-- [ ] Task done
+- [x] Task done
 
 **Goal:** `update` and `forget` say whether they found the note. Today they do nothing and stay silent.
 

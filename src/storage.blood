@@ -91,20 +91,23 @@ pub fn recall(query: str, limit: i64) -> Vec<Memory> needs { sql.Db } fails { sq
     )?
 }
 
-/// Replaces the title and body of a memory. Does nothing if the id is unknown or forgotten.
-pub fn update(id: i64, title: str, body: str) needs { sql.Db } fails { sql.Error } {
-    let _ = sql.exec(
-        "UPDATE memories SET title = ?, body = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND deleted_at IS NULL",
+/// Replaces the title and body of a memory and returns it. Returns `.None` if the id is unknown
+/// or the memory was forgotten.
+pub fn update(id: i64, title: str, body: str) -> Option<Memory> needs { sql.Db } fails { sql.Error } {
+    sql.returning_opt<Memory>(
+        "UPDATE memories SET title = ?, body = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND deleted_at IS NULL RETURNING id, title, body, kind, project, created_at, updated_at",
         [sql.text(title), sql.text(body), sql.int(id)],
     )?
 }
 
 /// Hides a memory from searches. The row stays in the database, so it can be restored.
-pub fn forget(id: i64) needs { sql.Db } fails { sql.Error } {
-    let _ = sql.exec(
+/// Returns `false` if the id is unknown or the memory was already forgotten.
+pub fn forget(id: i64) -> bool needs { sql.Db } fails { sql.Error } {
+    let changed = sql.exec(
         "UPDATE memories SET deleted_at = CURRENT_TIMESTAMP WHERE id = ? AND deleted_at IS NULL",
         [sql.int(id)],
     )?
+    changed > 0
 }
 
 /// Quotes each word, so search text such as `don't` or `a-b` is never read as search syntax.
