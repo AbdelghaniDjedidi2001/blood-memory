@@ -164,6 +164,31 @@ test "does not list a forgotten memory" {
     }
 }
 
+test "finds a title in any case" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        setup()?
+        let saved = remember(NewMemory { title: "Opening hours", body: "Nine to five", project: "shop" })?
+        assert find_title("opening HOURS", "shop")? == .Some(saved)
+    }
+}
+
+test "does not find a title from another project" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        setup()?
+        let _ = remember(NewMemory { title: "Opening hours", body: "Nine to five", project: "shop" })?
+        assert find_title("Opening hours", "home")?.is_none()
+    }
+}
+
+test "does not find the title of a forgotten memory" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        setup()?
+        let saved = remember(NewMemory { title: "Opening hours", body: "Nine to five", project: "shop" })?
+        let _ = forget(saved.id)?
+        assert find_title("Opening hours", "shop")?.is_none()
+    }
+}
+
 test "keeps memories after the database is closed" {
     provide { std.sys.Host } {
         let dir = std.r#test.TempDir.with_prefix("blood-memory")?

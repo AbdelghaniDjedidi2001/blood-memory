@@ -257,7 +257,7 @@ Use one query for all four combinations: `(? IS NULL OR project = ?) AND (? IS N
 
 ### 1.4 Find a note by its title
 
-- [ ] Task done
+- [x] Task done
 
 **Goal:** the lookup that phase 2 needs to warn about duplicates.
 

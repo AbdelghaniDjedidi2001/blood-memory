@@ -101,6 +101,17 @@ pub fn recent(project: Option<str>, kind: Option<str>, limit: i64) -> Vec<Memory
     )?
 }
 
+/// Finds a memory with exactly this title in this project, ignoring upper and lower case.
+///
+/// SQLite's `NOCASE` only folds English letters, so "É" and "é" count as different titles. That
+/// is fine for a duplicate warning.
+pub fn find_title(title: str, project: str) -> Option<Memory> needs { sql.Db } fails { sql.Error } {
+    sql.query_opt<Memory>(
+        "SELECT id, title, body, kind, project, created_at, updated_at FROM memories WHERE deleted_at IS NULL AND title = ? COLLATE NOCASE AND project = ? ORDER BY id LIMIT 1",
+        [sql.text(title), sql.text(project)],
+    )?
+}
+
 /// Replaces the title and body of a memory and returns it. Returns `.None` if the id is unknown
 /// or the memory was forgotten.
 pub fn update(id: i64, title: str, body: str) -> Option<Memory> needs { sql.Db } fails { sql.Error } {
