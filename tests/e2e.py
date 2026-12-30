@@ -11,6 +11,8 @@ fails the test instead of hanging.
 import json
 import os
 import queue
+import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -133,6 +135,11 @@ class Server:
             if line is not None:
                 extra.append(line)
 
+    def kill(self):
+        """Stops the program at once with SIGKILL, as a crash or power cut would."""
+        self.proc.send_signal(signal.SIGKILL)
+        self.proc.wait(timeout=WAIT_SECONDS)
+
     def stop(self):
         if self.proc.poll() is None:
             self.proc.kill()
@@ -252,6 +259,30 @@ class BadMessageTest(ServerTest):
         self.server.call_text("remember", {"title": "Status", "body": 'The launch is 100% "done"'})
         self.assertIn("The launch is 100%", self.server.call_text("recall", {"query": '100% "done"'}))
         self.assertTrue(self.server.call_text("list_memories", {"limit": 1}).startswith("#1 Status"))
+
+
+class CrashTest(ServerTest):
+    def test_saved_memory_survives_a_crash(self):
+        server = self.start()
+        server.connect()
+        saved = server.call_text("remember", {"title": "Crash proof", "body": "Saved before the power cut"})
+        server.kill()  # right after the reply: a reported save must already be on disk
+        self.assertEqual(server.proc.returncode, -signal.SIGKILL)
+
+        restarted = self.start()
+        restarted.connect()
+        found = restarted.call_text("recall", {"query": "power cut"})
+        self.assertTrue(found.startswith(f"#{memory_id(saved)} Crash proof"), found)
+        self.assertEqual(restarted.close(), 0)
+
+    def test_memory_folder_is_private(self):
+        server = self.start()
+        server.connect()
+        server.call_text("remember", {"title": "Private", "body": "Only my user can open the folder"})
+        self.assertEqual(server.close(), 0)
+        folder = os.path.join(self.home, ".blood-memory")
+        self.assertEqual(stat.S_IMODE(os.stat(folder).st_mode), 0o700)
+        self.assertTrue(os.path.exists(os.path.join(folder, "memory.db")))
 
 
 def main():

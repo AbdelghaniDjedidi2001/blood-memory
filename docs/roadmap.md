@@ -628,7 +628,7 @@ blood build -o blood-memory && python3 tests/e2e.py ./blood-memory
 
 ### 4.3 Test a crash and a restart
 
-- [ ] Task done
+- [x] Task done
 
 **Tests:**
 - Save a note, kill the program with `SIGKILL` right after the reply, start it again, and find the note.
