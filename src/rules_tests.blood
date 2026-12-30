@@ -87,6 +87,26 @@ test "rejects an unknown kind" {
     }
 }
 
+test "warns when a title is already used in the project" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        memory.storage.setup()?
+        let first = remember(memory.storage.NewMemory { title: "Hours", body: "Nine to five", project: "shop" })?
+        assert first.same_title_as.is_none()
+        let second = remember(memory.storage.NewMemory { title: "hours", body: "Ten to six", project: "shop" })?
+        assert second.same_title_as == .Some(first.memory.id)
+        assert second.memory.body == "Ten to six"
+    }
+}
+
+test "does not warn about a title from another project" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        memory.storage.setup()?
+        let _ = remember(memory.storage.NewMemory { title: "Hours", body: "Nine to five", project: "shop" })?
+        let other = remember(memory.storage.NewMemory { title: "Hours", body: "Always open", project: "home" })?
+        assert other.same_title_as.is_none()
+    }
+}
+
 /// Returns the message `remember` rejects `entry` with, or an empty text if it was saved.
 priv fn rejection(entry: memory.storage.NewMemory) -> str needs { sql.Db } fails { sql.Error } {
     try {

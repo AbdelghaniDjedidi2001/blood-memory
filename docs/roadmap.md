@@ -350,7 +350,7 @@ pub fn remember(entry: memory.storage.NewMemory) -> Saved needs { sql.Db } fails
 
 ### 2.3 Warn about a repeated title
 
-- [ ] Task done
+- [x] Task done
 
 **Goal:** the AI app learns that a similar note exists, so it can update that one instead.
 

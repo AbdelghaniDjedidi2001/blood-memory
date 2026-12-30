@@ -21,19 +21,24 @@ pub struct Saved {
 }
 
 /// Checks a new memory, trims spaces from its text and saves it.
+///
+/// A memory with the same title in the same project doesn't stop the save. Its id comes back in
+/// `same_title_as`, so the AI app can update that one instead next time.
 pub fn remember(entry: memory.storage.NewMemory) -> Saved needs { sql.Db } fails { Rejected, sql.Error } {
     let title = entry.title.trim()
     let body = entry.body.trim()
+    let project = entry.project.trim()
     check_text("title", title, MAX_TITLE_CHARS)?
     check_text("body", body, MAX_BODY_CHARS)?
     check_kind(entry.kind)?
+    let older = memory.storage.find_title(title, project)?
     let saved = memory.storage.remember(memory.storage.NewMemory {
         title,
         body,
         kind: entry.kind.clone(),
-        project: entry.project.trim(),
+        project,
     })?
-    Saved { memory: saved, same_title_as: .None }
+    Saved { memory: saved, same_title_as: older.map() { move m => m.id } }
 }
 
 /// Rejects empty text and text with more than `limit` characters. `field` names it in the message.
