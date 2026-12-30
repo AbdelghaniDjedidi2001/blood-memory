@@ -565,7 +565,7 @@ You should see three lines of JSON. The second says `Saved as memory 1.` and the
 
 ### 3.6 Update the docs
 
-- [ ] Task done
+- [x] Task done
 
 **Files:** `README.md`, `docs/architecture.md`, `CLAUDE.md`
 

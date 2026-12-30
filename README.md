@@ -9,7 +9,7 @@
 AI assistants often lose the details between chats: what you decided, what you prefer, what still needs doing. blood-memory gives them a place to save short notes and find them again later. It's written in [Blood](https://github.com/anomalyco/blood), a new programming language.
 
 > [!NOTE]
-> **You can't connect this to an AI app yet.** Saving, searching, updating and forgetting notes work and are tested. The part that connects to Claude comes next. See the [roadmap](docs/roadmap.md).
+> **You can't connect this to an AI app yet.** The MCP server and its five tools work and are tested, but the setup steps for Claude Code and Claude Desktop haven't been written or tried. They come next. See the [roadmap](docs/roadmap.md).
 
 ## How it works
 
@@ -29,13 +29,11 @@ flowchart LR
     storage <--> db[(memory.db<br/>on your computer)]
 
     classDef done fill:#d5f0e3,stroke:#0f6e56,color:#04342c
-    classDef next fill:#fff1d6,stroke:#854f0b,color:#412402
     style program fill:none,stroke:#878787
-    class storage,db done
-    class tools,rules next
+    class tools,rules,storage,db done
 ```
 
-Green parts work today. Yellow parts are next.
+Every part works today.
 
 ### Example: finding an old decision
 
@@ -56,17 +54,24 @@ sequenceDiagram
 
 ## Tools
 
-The AI app will be able to call five tools:
+The AI app can call five tools:
 
 | Tool | What it does | Status |
 |---|---|---|
-| `remember` | Saves a note with a title, text, type and project | Storage ready |
-| `recall` | Searches notes, best matches first | Storage ready |
-| `update_memory` | Corrects an existing note | Storage ready |
-| `forget` | Hides a note, so a mistake can be undone | Storage ready |
-| `list_memories` | Shows recent notes, by project or type | Planned |
+| `remember` | Saves a note with a title, text, type and project | Works |
+| `recall` | Searches notes, best matches first | Works |
+| `list_memories` | Shows recent notes, by project or type | Works |
+| `update_memory` | Corrects an existing note | Works |
+| `forget` | Hides a note, so a mistake can be undone | Works |
 
 Search ignores accents, so `reunion` finds "Réunion". It also finds parts of words, so `مورد` finds "المورد".
+
+The rules keep things tidy:
+
+- A title can have 200 characters and a body 10,000. Accented and Arabic letters count as one character each.
+- A note is a `note`, `decision`, `preference` or `task`.
+- A search or list returns 10 notes unless the AI asks for more, and 50 at most.
+- Saving a title that already exists in the same project still works, but the reply names the older note so the AI can update it instead.
 
 ## Try it
 
@@ -86,24 +91,31 @@ You need a Mac with Apple Silicon (M1 or newer) and macOS 15 or later. Blood als
    blood toolchain install 0.0.28
    ```
 
-3. Download this repository, open its folder in a terminal, and run:
+3. Download this repository, open its folder in a terminal, and run the tests:
 
    ```sh
    blood test
-   blood run
    ```
 
-`blood run` starts a short demo. It uses a temporary database, so it leaves nothing behind:
+4. Build the program and send it a short conversation, the way an AI app would. `BLOOD_MEMORY_DB` points it at a temporary database, so it leaves your real notes alone:
 
-```text
-recall "sqlite" -> [decision] Database choice: We chose SQLite because it is one local file
-recall "reunion" -> [note] Réunion fournisseur: Le café est livré chaque lundi
-recall "مورد" -> [task] موعد: اجتماع مع المورد يوم الأحد
-recall "tested" -> [decision] Database choice: We chose SQLite and tested it
-recall "tested" -> nothing found
-```
+   ```sh
+   blood build -o blood-memory
+   printf '%s\n' \
+     '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test","version":"0"}}}' \
+     '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
+     '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"remember","arguments":{"title":"Hello","body":"First note"}}}' \
+     '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"recall","arguments":{"query":"hello"}}}' \
+     | BLOOD_MEMORY_DB="$(mktemp -d)/test.db" ./blood-memory
+   ```
 
-The last line is empty on purpose: the demo forgets that note just before searching again.
+   You should see three lines of JSON. The second says `Saved as memory 1.` and the third contains `First note`.
+
+`blood run` starts the same server. It waits silently for messages on stdin; press Control-D to stop it.
+
+### Where notes are kept
+
+Notes are saved in `~/.blood-memory/memory.db`. The program creates the `.blood-memory` folder so that only your user can open it. To use another file, set `BLOOD_MEMORY_DB` to its path.
 
 ## What is Blood?
 
@@ -130,9 +142,13 @@ blood-memory is an independent project and isn't affiliated with the Blood team.
 ```text
 blood-memory/
 ├── src/
-│   ├── main.blood            Demo program, later the MCP server
+│   ├── main.blood            Starts the MCP server and finds the database
+│   ├── tools.blood           Describes the five tools and answers calls
+│   ├── rules.blood           Checks input and limits results
 │   ├── storage.blood         Saves and searches notes
-│   └── storage_tests.blood   Tests for storage
+│   └── *_tests.blood         Tests, beside the code they test
+├── .github/workflows/
+│   └── test.yml              Runs the checks on GitHub for every push
 ├── docs/
 │   ├── architecture.md       How it's designed, and why
 │   └── roadmap.md            What to build next, step by step

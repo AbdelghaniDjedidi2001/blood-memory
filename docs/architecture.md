@@ -6,8 +6,8 @@ blood-memory is one program with three layers. Each layer only calls the one bel
 flowchart TB
     app[AI app] <-->|MCP| program
     subgraph program [blood-memory]
-        tools["Tools: src/tools.blood (planned)"]
-        rules["Rules: src/rules.blood (planned)"]
+        tools["Tools: src/tools.blood"]
+        rules["Rules: src/rules.blood"]
         storage["Storage: src/storage.blood"]
         tools --> rules --> storage
     end
@@ -55,6 +55,14 @@ Step 3 exists because full-text search matches whole words. In Arabic, "ال" is
 | Keyword search only | No extra AI model needed | Misses notes that use different words |
 | Blood pinned to 0.0.28 | Blood changes quickly before 1.0 | Upgrades are manual |
 
-## Where the database will live
+## Errors
 
-The planned default is `~/.blood-memory/memory.db`, in a folder only your user can open. The database file itself is created readable by other users of the computer, so the folder's permissions matter. An environment variable, `BLOOD_MEMORY_DB`, will override the path.
+| What went wrong | What the AI app sees |
+|---|---|
+| Broken JSON, or an unknown tool | A JSON-RPC error, from the MCP library |
+| A missing or unknown argument, or input the rules reject | A tool result with `isError: true` and a message it can act on, such as `no memory with id 42` |
+| The database fails during a call | `the memory database failed`. The server logs the tool's name to stderr, never its arguments, and keeps running |
+
+## Where the database lives
+
+The default is `~/.blood-memory/memory.db`. `src/main.blood` creates the folder with mode `0700`, so only your user can open it. The database file itself is created readable by other users of the computer, so the folder's permissions matter. An existing folder keeps its permissions. The environment variable `BLOOD_MEMORY_DB` overrides the path, and then no folder is created.

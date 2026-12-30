@@ -23,7 +23,7 @@ The project is pinned to Blood 0.0.28 in `package.blood`. Read docs from the `v0
 blood check   # compile without building
 blood test    # run the tests
 blood lint    # style and dead code
-blood run     # run the demo
+blood run     # start the MCP server (it waits for messages on stdin)
 ```
 
 A task is finished when it passes [the checks in the roadmap](docs/roadmap.md#the-checks), including its lint exception for phases 1 and 2. Don't silence a lint warning without explaining why.
