@@ -291,7 +291,7 @@ Test each limit **exactly at the edge and one step past it**. That's where mista
 
 ### 2.1 Check titles and bodies
 
-- [ ] Task done
+- [x] Task done
 
 **Goal:** a note always has a real title and body of a sensible size.
 

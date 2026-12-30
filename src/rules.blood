@@ -1,0 +1,47 @@
+/// Rules layer: decides what is valid before anything reaches storage.
+///
+/// It contains no SQL and knows nothing about MCP. Every limit counts characters, not bytes, so
+/// French and Arabic text gets the same room as English.
+namespace memory.rules
+
+pub const MAX_TITLE_CHARS: u64 = 200
+pub const MAX_BODY_CHARS: u64 = 10_000
+
+/// A problem the caller can fix. `message` is safe to show to the AI app.
+@derive(Eq, Show)
+pub struct Rejected {
+    pub message: str
+}
+
+/// A saved memory, plus the id of an older one with the same title in the same project.
+@derive(Eq, Show)
+pub struct Saved {
+    pub memory: memory.storage.Memory
+    pub same_title_as: Option<i64>
+}
+
+/// Checks a new memory, trims spaces from its text and saves it.
+pub fn remember(entry: memory.storage.NewMemory) -> Saved needs { sql.Db } fails { Rejected, sql.Error } {
+    let title = entry.title.trim()
+    let body = entry.body.trim()
+    check_text("title", title, MAX_TITLE_CHARS)?
+    check_text("body", body, MAX_BODY_CHARS)?
+    let saved = memory.storage.remember(memory.storage.NewMemory {
+        title,
+        body,
+        kind: entry.kind.clone(),
+        project: entry.project.trim(),
+    })?
+    Saved { memory: saved, same_title_as: .None }
+}
+
+/// Rejects empty text and text with more than `limit` characters. `field` names it in the message.
+priv fn check_text(field: str, text: str, limit: u64) fails { Rejected } {
+    if text.is_empty() {
+        fail Rejected { message: "${field} is empty" }
+    }
+    let count = std.text.char_count(text)
+    if count > limit {
+        fail Rejected { message: "${field} is ${count} characters, the limit is ${limit}" }
+    }
+}

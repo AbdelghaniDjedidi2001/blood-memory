@@ -1,0 +1,78 @@
+namespace memory.rules
+
+test "saves a title at the character limit" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        memory.storage.setup()?
+        let title = std.text.repeat("é", 200)
+        let saved = remember(memory.storage.NewMemory { title: title.clone(), body: "Accents count once" })?
+        assert saved.memory.title == title
+    }
+}
+
+test "rejects a title one character over the limit" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        memory.storage.setup()?
+        let entry = memory.storage.NewMemory { title: std.text.repeat("é", 201), body: "Accents count once" }
+        assert rejection(entry)? == "title is 201 characters, the limit is 200"
+    }
+}
+
+test "saves a body at the character limit" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        memory.storage.setup()?
+        let saved = remember(memory.storage.NewMemory { title: "Long", body: std.text.repeat("a", 10_000) })?
+        assert std.text.char_count(saved.memory.body) == 10_000
+    }
+}
+
+test "rejects a body one character over the limit" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        memory.storage.setup()?
+        let entry = memory.storage.NewMemory { title: "Long", body: std.text.repeat("a", 10_001) }
+        assert rejection(entry)? == "body is 10001 characters, the limit is 10000"
+    }
+}
+
+test "rejects a title of only spaces" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        memory.storage.setup()?
+        assert rejection(memory.storage.NewMemory { title: "   ", body: "Something" })? == "title is empty"
+    }
+}
+
+test "rejects an empty body" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        memory.storage.setup()?
+        assert rejection(memory.storage.NewMemory { title: "Something", body: "" })? == "body is empty"
+    }
+}
+
+test "saves nothing after a rejection" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        memory.storage.setup()?
+        let _ = rejection(memory.storage.NewMemory { title: "", body: "Something" })?
+        let _ = rejection(memory.storage.NewMemory { title: "Long", body: std.text.repeat("a", 10_001) })?
+        assert memory.storage.recent(.None, .None, 10)?.is_empty()
+    }
+}
+
+test "removes spaces around the text" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        memory.storage.setup()?
+        let saved = remember(memory.storage.NewMemory { title: "  Opening hours ", body: " Nine to five  ", project: " shop " })?
+        assert saved.memory.title == "Opening hours"
+        assert saved.memory.body == "Nine to five"
+        assert saved.memory.project == "shop"
+    }
+}
+
+/// Returns the message `remember` rejects `entry` with, or an empty text if it was saved.
+priv fn rejection(entry: memory.storage.NewMemory) -> str needs { sql.Db } fails { sql.Error } {
+    try {
+        let _ = remember(entry)?
+        ""
+    } catch {
+        Rejected { message } => message,
+        _ => ?
+    }
+}
