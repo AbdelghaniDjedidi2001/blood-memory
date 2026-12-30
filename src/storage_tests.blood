@@ -1,0 +1,93 @@
+namespace memory.storage
+
+test "finds a memory by a word in its body" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        setup()?
+        let saved = remember(NewMemory { title: "Database choice", body: "We chose SQLite because it is one file", kind: "decision", project: "shop" })?
+        let found = recall("sqlite", 10)?
+        assert found.len() == 1
+        assert found[0] == saved
+    }
+}
+
+test "ignores accents when searching" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        setup()?
+        let _ = remember(NewMemory { title: "Réunion fournisseur", body: "Le café est livré chaque lundi" })?
+        assert recall("reunion", 10)?.len() == 1
+        assert recall("cafe", 10)?.len() == 1
+    }
+}
+
+test "finds an Arabic word with or without its article" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        setup()?
+        let _ = remember(NewMemory { title: "موعد", body: "اجتماع مع المورد يوم الأحد" })?
+        assert recall("المورد", 10)?.len() == 1
+        assert recall("مورد", 10)?.len() == 1
+    }
+}
+
+test "treats symbols in a search as plain text" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        setup()?
+        let _ = remember(NewMemory { title: "Reminder", body: "Don't raise prices by 10% before May" })?
+        assert recall("don't", 10)?.len() == 1
+        assert recall("0% bef", 10)?.len() == 1
+        assert recall("\"", 10)?.len() == 0
+        assert recall("%", 10)?.len() == 1
+        assert recall("_", 10)?.len() == 0
+        assert recall("AND (", 10)?.len() == 0
+        assert recall("   ", 10)?.len() == 0
+    }
+}
+
+test "searches the new text after an update" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        setup()?
+        let saved = remember(NewMemory { title: "Database choice", body: "We chose SQLite", kind: "decision" })?
+        update(saved.id, "Database choice", "We moved to Postgres")?
+        assert recall("sqlite", 10)?.len() == 0
+        assert recall("postgres", 10)?.len() == 1
+    }
+}
+
+test "hides a forgotten memory" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        setup()?
+        let saved = remember(NewMemory { title: "Old idea", body: "Sell umbrellas" })?
+        forget(saved.id)?
+        assert recall("umbrellas", 10)?.len() == 0
+    }
+}
+
+test "returns no more results than the limit" {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        setup()?
+        for i in 0..5u64 {
+            let _ = remember(NewMemory { title: "Note ${i}", body: "same word" })?
+        }
+        assert recall("same", 3)?.len() == 3
+    }
+}
+
+test "keeps memories after the database is closed" {
+    provide { std.sys.Host } {
+        let dir = std.r#test.TempDir.with_prefix("blood-memory")?
+        let path = std.path.join(dir.path(), "memory.db")
+        let count = try reopen_count(path)
+        std.r#test.TempDir.close(move dir)?
+        assert count? == 1
+    }
+}
+
+priv fn reopen_count(path: str) -> u64 needs { std.sys.Fs, std.sys.Clock, std.sys.Random } fails { sql.Error } {
+    provide { sql.sqlite.Open(path, .{}) } {
+        setup()?
+        let _ = remember(NewMemory { title: "Kept", body: "Still here tomorrow" })?
+    }
+    provide { sql.sqlite.Open(path, .{}) } {
+        setup()?
+        recall("tomorrow", 10)?.len()
+    }
+}

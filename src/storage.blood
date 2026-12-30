@@ -1,0 +1,122 @@
+/// Storage layer: the only file that contains SQL.
+///
+/// Callers open the database by providing `sql.sqlite.Open` or `sql.sqlite.Memory`, then run
+/// `setup` once before using the other functions.
+namespace memory.storage
+
+/// One saved memory.
+@derive(sql.Row, Eq, Show)
+pub struct Memory {
+    pub id: i64
+    pub title: str
+    pub body: str
+    pub kind: str
+    pub project: str
+}
+
+/// What the caller fills in to save a memory.
+pub struct NewMemory {
+    pub title: str
+    pub body: str
+    pub kind: str = "note"
+    pub project: str = ""
+}
+
+/// `synchronous = FULL` flushes every save to disk before it is reported as saved.
+priv const DURABILITY: str = "PRAGMA synchronous = FULL"
+
+/// `memories` holds the data. `memories_fts` is the search index, kept in step by the triggers.
+/// `remove_diacritics 2` lets "reunion" find "Réunion".
+priv const SCHEMA: str = """
+CREATE TABLE IF NOT EXISTS memories(
+    id INTEGER PRIMARY KEY,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'note',
+    project TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted_at TEXT
+);
+CREATE VIRTUAL TABLE IF NOT EXISTS memories_fts USING fts5(
+    title, body, content='memories', content_rowid='id', tokenize='unicode61 remove_diacritics 2'
+);
+CREATE TRIGGER IF NOT EXISTS memories_after_insert AFTER INSERT ON memories BEGIN
+    INSERT INTO memories_fts(rowid, title, body) VALUES (new.id, new.title, new.body);
+END;
+CREATE TRIGGER IF NOT EXISTS memories_after_update AFTER UPDATE OF title, body ON memories BEGIN
+    INSERT INTO memories_fts(memories_fts, rowid, title, body) VALUES ('delete', old.id, old.title, old.body);
+    INSERT INTO memories_fts(rowid, title, body) VALUES (new.id, new.title, new.body);
+END;
+"""
+
+/// Creates the tables if they are missing. Safe to run on every start.
+pub fn setup() needs { sql.Db } fails { sql.Error } {
+    sql.exec_script(DURABILITY)?
+    sql.exec_script(SCHEMA)?
+}
+
+/// Saves a memory and returns it with its new id.
+pub fn remember(entry: NewMemory) -> Memory needs { sql.Db } fails { sql.Error } {
+    sql.returning_one<Memory>(
+        "INSERT INTO memories(title, body, kind, project) VALUES(?, ?, ?, ?) RETURNING id, title, body, kind, project",
+        [sql.text(entry.title), sql.text(entry.body), sql.text(entry.kind), sql.text(entry.project)],
+    )?
+}
+
+/// Finds memories that contain every word in `query`, best matches first.
+///
+/// If no whole word matches, it looks for `query` anywhere in the text. That finds "المورد" when
+/// the search is "مورد".
+pub fn recall(query: str, limit: i64) -> Vec<Memory> needs { sql.Db } fails { sql.Error } {
+    let words = match_words(query)
+    if words.is_empty() {
+        return []
+    }
+    let found = sql.query_as<Memory>(
+        "SELECT m.id AS id, m.title AS title, m.body AS body, m.kind AS kind, m.project AS project FROM memories_fts JOIN memories m ON m.id = memories_fts.rowid WHERE memories_fts MATCH ? AND m.deleted_at IS NULL ORDER BY bm25(memories_fts) LIMIT ?",
+        [sql.text(words), sql.int(limit)],
+    )?
+    if !found.is_empty() {
+        return found
+    }
+    let part = match_part(query)
+    sql.query_as<Memory>(
+        "SELECT id, title, body, kind, project FROM memories WHERE deleted_at IS NULL AND (title LIKE ? ESCAPE '!' OR body LIKE ? ESCAPE '!') ORDER BY updated_at DESC, id DESC LIMIT ?",
+        [sql.text(part), sql.text(part), sql.int(limit)],
+    )?
+}
+
+/// Replaces the title and body of a memory. Does nothing if the id is unknown or forgotten.
+pub fn update(id: i64, title: str, body: str) needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec(
+        "UPDATE memories SET title = ?, body = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND deleted_at IS NULL",
+        [sql.text(title), sql.text(body), sql.int(id)],
+    )?
+}
+
+/// Hides a memory from searches. The row stays in the database, so it can be restored.
+pub fn forget(id: i64) needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec(
+        "UPDATE memories SET deleted_at = CURRENT_TIMESTAMP WHERE id = ? AND deleted_at IS NULL",
+        [sql.int(id)],
+    )?
+}
+
+/// Quotes each word, so search text such as `don't` or `a-b` is never read as search syntax.
+priv fn match_words(query: str) -> str {
+    let quoted: Vec<str> = []
+    for word in query.split(" ") {
+        let clean = word.trim().replace("\"", "\"\"")
+        if !clean.is_empty() {
+            quoted.push("\"${clean}\"")
+        }
+    }
+    std.text.join(quoted, " ")
+}
+
+/// Builds a `LIKE` pattern that treats `%` and `_` in the search text as ordinary characters.
+priv fn match_part(query: str) -> str {
+    let clean = query.trim().replace("!", "!!").replace("%", "!%").replace("_", "!_")
+    "%${clean}%"
+}

@@ -1,0 +1,42 @@
+/// Demo program: saves sample memories in a temporary database, then searches, updates and
+/// forgets them.
+///
+/// The MCP server will replace this. See docs/roadmap.md.
+namespace memory
+
+pub fn main() needs { std.sys.Stdio } fails { sql.Error, std.sys.IoError } {
+    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
+        memory.storage.setup()?
+        let choice = memory.storage.remember(memory.storage.NewMemory {
+            title: "Database choice",
+            body: "We chose SQLite because it is one local file",
+            kind: "decision",
+        })?
+        let _ = memory.storage.remember(memory.storage.NewMemory {
+            title: "Réunion fournisseur",
+            body: "Le café est livré chaque lundi",
+        })?
+        let _ = memory.storage.remember(memory.storage.NewMemory {
+            title: "موعد",
+            body: "اجتماع مع المورد يوم الأحد",
+            kind: "task",
+        })?
+        show("sqlite")?
+        show("reunion")?
+        show("مورد")?
+        memory.storage.update(choice.id, "Database choice", "We chose SQLite and tested it")?
+        show("tested")?
+        memory.storage.forget(choice.id)?
+        show("tested")?
+    }
+}
+
+priv fn show(query: str) needs { sql.Db, std.sys.Stdio } fails { sql.Error, std.sys.IoError } {
+    let found = memory.storage.recall(query, 10)?
+    if found.is_empty() {
+        std.sys.Stdio.write_out("recall \"${query}\" -> nothing found\n")?
+    }
+    for m in found {
+        std.sys.Stdio.write_out("recall \"${query}\" -> [${m.kind}] ${m.title}: ${m.body}\n")?
+    }
+}

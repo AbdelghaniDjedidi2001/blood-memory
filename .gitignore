@@ -1,0 +1,13 @@
+# Blood build files
+.blood/
+*.o
+/blood-memory
+
+# Personal data
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+
+# macOS
+.DS_Store

@@ -1,0 +1,15 @@
+/// A small, local memory for AI assistants, written in Blood.
+Package {
+    name: "blood-memory"
+    version: "0.1.0"
+    src: "src"
+    entry: "memory.main"
+    toolchain: "0.0.28"
+    deps: [
+        Dep { name: "sql", source: .Blood, caps: [.Clock] }
+        Dep { name: "sql.sqlite", source: .Blood, caps: [.Clock, .Fs, .Random, .Stdio] }
+    ]
+    grants: [
+        Grant { via: ["sql.sqlite", "bsqlite"], source: .Blood, caps: [.Clock, .Fs, .Random, .Stdio] }
+    ]
+}
