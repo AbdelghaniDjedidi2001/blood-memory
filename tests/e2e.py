@@ -213,6 +213,47 @@ class ConversationTest(ServerTest):
         self.assertEqual(server.stderr, [])
 
 
+class BadMessageTest(ServerTest):
+    """After each bad message, the server must still answer a normal request."""
+
+    def setUp(self):
+        super().setUp()
+        self.server = self.start()
+        self.server.connect()
+
+    def assert_still_answers(self):
+        self.assertEqual(self.server.call_text("list_memories", {"limit": 1}), "No memories found.")
+
+    def test_broken_json(self):
+        self.server.send_raw("{broken")
+        reply = self.server.read()
+        self.assertEqual(reply["error"]["code"], -32700, reply)
+        self.assert_still_answers()
+
+    def test_unknown_tool(self):
+        reply = self.server.request("tools/call", {"name": "delete_everything", "arguments": {}})
+        self.assertEqual(reply["error"]["code"], -32602, reply)
+        self.assert_still_answers()
+
+    def test_missing_argument(self):
+        result = self.server.call("remember", {"title": "No body"})
+        self.assertTrue(result.get("isError"), result)
+        self.assertIn("body", text_of(result))
+        self.assert_still_answers()
+
+    def test_limit_too_high(self):
+        result = self.server.call("recall", {"query": "anything", "limit": 999})
+        self.assertTrue(result.get("isError"), result)
+        self.assertEqual(text_of(result), "limit is 999, it must be from 1 to 50")
+        self.assert_still_answers()
+
+    def test_search_with_symbols(self):
+        self.assertEqual(self.server.call_text("recall", {"query": 'it\'s 100% "done"'}), "No memories found.")
+        self.server.call_text("remember", {"title": "Status", "body": 'The launch is 100% "done"'})
+        self.assertIn("The launch is 100%", self.server.call_text("recall", {"query": '100% "done"'}))
+        self.assertTrue(self.server.call_text("list_memories", {"limit": 1}).startswith("#1 Status"))
+
+
 def main():
     global BINARY
     if len(sys.argv) < 2:

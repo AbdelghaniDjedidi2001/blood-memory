@@ -612,7 +612,7 @@ blood build -o blood-memory && python3 tests/e2e.py ./blood-memory
 
 ### 4.2 Test bad messages
 
-- [ ] Task done
+- [x] Task done
 
 **Tests:** after **each** of these, the server still answers a normal request:
 
