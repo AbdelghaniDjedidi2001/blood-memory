@@ -1,6 +1,8 @@
 # Instructions for Claude Code
 
-blood-memory is a local MCP memory server written in Blood (`.blood` files). Read `docs/architecture.md` for the design and `docs/roadmap.md` for the next task.
+blood-memory is a local MCP memory server written in Blood (`.blood` files). Read `docs/architecture.md` for the design.
+
+`docs/roadmap.md` is the source of truth for the work: the tasks and their order, the task loop, the checks and the commit rules. Follow it. If this file and the roadmap disagree, the roadmap wins.
 
 ## Blood is new, so look things up
 
@@ -24,7 +26,7 @@ blood lint    # style and dead code
 blood run     # run the demo
 ```
 
-A task is finished when `check`, `test` and `lint` all pass. Don't silence a lint warning without explaining why.
+A task is finished when it passes [the checks in the roadmap](docs/roadmap.md#the-checks), including its lint exception for phases 1 and 2. Don't silence a lint warning without explaining why.
 
 ## Rules
 
@@ -34,7 +36,7 @@ A task is finished when `check`, `test` and `lint` all pass. Don't silence a lin
 - Don't add network access.
 - Put tests beside the code, in `<file>_tests.blood`. Use `sql.sqlite.Memory` unless the test is about files.
 - Never commit a `.db` file.
-- When you finish a roadmap item, tick it. If the design changed, update `docs/architecture.md` and the README too.
+- When you finish a roadmap task, tick it and commit as the roadmap says. If the design changed, update `docs/architecture.md` and the README too.
 
 ## Known traps
 

@@ -124,7 +124,7 @@ These were checked on Blood 0.0.28:
 
 ### 0.2 Update the instructions for Claude Code
 
-- [ ] Task done
+- [x] Task done
 
 **Goal:** `CLAUDE.md` agrees with this plan. It currently says lint must always pass, which isn't possible in phases 1 and 2.
 
