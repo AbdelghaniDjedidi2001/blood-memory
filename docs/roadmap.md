@@ -100,7 +100,7 @@ These were checked on Blood 0.0.28:
 
 ### 0.1 Run the project on your Mac (you)
 
-- [ ] Task done
+- [x] Task done
 
 **Goal:** know that the starting point works before changing anything.
 
