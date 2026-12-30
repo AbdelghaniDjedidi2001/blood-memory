@@ -1,43 +1,88 @@
-/// Demo program: saves sample memories in a temporary database, then searches, updates and
-/// forgets them.
-///
-/// The MCP server will replace this. See docs/roadmap.md.
+/// The blood-memory MCP server. An AI app starts it, sends one JSON-RPC message per line on stdin
+/// and reads the replies on stdout. Only the MCP library writes to stdout; logs go to stderr.
 namespace memory
 
-pub fn main() needs { std.sys.Stdio } fails { sql.Error, std.sys.IoError } {
-    provide { std.sys.Clock.Live, std.sys.Random.Live, sql.sqlite.Memory } {
-        memory.storage.setup()?
-        let choice = memory.storage.remember(memory.storage.NewMemory {
-            title: "Database choice",
-            body: "We chose SQLite because it is one local file",
-            kind: "decision",
-        })?
-        let _ = memory.storage.remember(memory.storage.NewMemory {
-            title: "Réunion fournisseur",
-            body: "Le café est livré chaque lundi",
-        })?
-        let _ = memory.storage.remember(memory.storage.NewMemory {
-            title: "موعد",
-            body: "اجتماع مع المورد يوم الأحد",
-            kind: "task",
-        })?
-        show("sqlite")?
-        show("reunion")?
-        show("مورد")?
-        let _ = memory.storage.update(choice.id, "Database choice", "We chose SQLite and tested it")?
-        show("tested")?
-        let _ = memory.storage.forget(choice.id)?
-        show("tested")?
+/// The version reported to AI apps. Keep it equal to `version` in `package.blood`.
+pub const VERSION: str = "0.1.0"
+
+/// Why the server couldn't start or had to stop, in one line for stderr.
+priv struct Stop {
+    message: str
+}
+
+/// Opens the database, then answers MCP messages until the AI app closes the connection.
+///
+/// Returns 0 when the connection closes, or 1 if the server can't start.
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        try {
+            run()?
+            0
+        } catch {
+            Stop { message } => {
+                std.sys.Stdio.eprintln("blood-memory: ${message}")
+                1
+            },
+        }
     }
 }
 
-priv fn show(query: str) needs { sql.Db, std.sys.Stdio } fails { sql.Error, std.sys.IoError } {
-    let found = memory.storage.recall(query, 10)?
-    if found.is_empty() {
-        std.sys.Stdio.write_out("recall \"${query}\" -> nothing found\n")?
+priv fn run() needs { std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Stdio } fails { Stop } {
+    let path = database_path() catch {
+        std.sys.IoError { kind, path } => fail Stop { message: "can't use ${path}: ${describe_io(kind)}" },
     }
-    for m in found {
-        std.sys.Stdio.write_out("recall \"${query}\" -> [${m.kind}] ${m.title}: ${m.body}\n")?
+    try {
+        provide { sql.sqlite.Open(path, .{}) } {
+            memory.storage.setup()?
+            serve()?
+        }
+    } catch {
+        Stop { message } => fail Stop { message },
+        failure => fail Stop { message: "can't open the memory database at ${path}: ${std.text.show(failure)}" },
+    }
+}
+
+/// Answers tool calls until stdin ends. The session answers everything else by itself.
+priv fn serve() needs { sql.Db, std.sys.Stdio } fails { Stop } {
+    try {
+        let session = mcp.Session.new(mcp.Session.Config.new("blood-memory", VERSION.clone()), memory.tools.catalog()?)?
+        let runner = mcp.stdio.Runner.new()
+        while runner.next(mut session)? is .Some(event) {
+            match move event {
+                .CallTool(call) => {
+                    let result = answer(call)
+                    let _ = session.reply_tool(call.id, move result)
+                },
+                _ => (),
+            }
+        }
+    } catch {
+        mcp.Error { message, .. } => fail Stop { message },
+        mcp.stdio.Error { message, .. } => fail Stop { message },
+    }
+}
+
+/// Runs one tool call. A database failure doesn't stop the server: it is logged with the tool's
+/// name, never its arguments, and the AI app gets a short error.
+priv fn answer(call: mcp.Tool.Call) -> mcp.Tool.Result needs { sql.Db, std.sys.Stdio } {
+    try {
+        memory.tools.handle(call)?
+    } catch {
+        failure => {
+            std.sys.Stdio.eprintln("blood-memory: ${call.name} failed: ${std.text.show(failure)}")
+            mcp.Tool.Result.error("the memory database failed")
+        },
+    }
+}
+
+/// A few words on why a file operation failed.
+priv fn describe_io(kind: std.sys.IoKind) -> str {
+    match kind {
+        .NotFound => "it does not exist",
+        .Denied | .NotPermitted => "permission denied",
+        .NotDir => "part of the path is not a folder",
+        .Exists => "something else is already there",
+        _ => "the file system refused",
     }
 }
 

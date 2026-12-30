@@ -528,7 +528,7 @@ pub fn database_path() -> str needs { std.sys.Env, std.sys.Fs } fails { std.sys.
 
 ### 3.5 Run the server
 
-- [ ] Task done
+- [x] Task done
 
 **Goal:** `src/main.blood` stops being a demo and becomes the server.
 
