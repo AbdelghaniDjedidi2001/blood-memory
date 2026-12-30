@@ -141,7 +141,7 @@ These were checked on Blood 0.0.28:
 
 ### 0.3 Test every push on GitHub
 
-- [ ] Task done
+- [x] Task done
 
 **Goal:** GitHub runs the checks on Mac and Linux for every push and pull request.
 
