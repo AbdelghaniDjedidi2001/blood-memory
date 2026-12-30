@@ -1,0 +1,35 @@
+namespace memory
+
+test "uses BLOOD_MEMORY_DB when it is set" {
+    provide { std.sys.MemFs, std.sys.Env.Test } {
+        std.sys.Env.TestControl.set("HOME", "/home/ada")
+        std.sys.Env.TestControl.set("BLOOD_MEMORY_DB", "/data/notes.db")
+        assert database_path()? == "/data/notes.db"
+        assert !std.sys.Fs.exists("/home/ada/.blood-memory")?
+    }
+}
+
+test "uses a private folder in the home folder by default" {
+    provide { std.sys.MemFs, std.sys.Env.Test } {
+        std.sys.Fs.make_dir_all("/home/ada")?
+        std.sys.Env.TestControl.set("HOME", "/home/ada")
+        assert database_path()? == "/home/ada/.blood-memory/memory.db"
+        assert std.sys.Fs.exists("/home/ada/.blood-memory")?
+        assert database_path()? == "/home/ada/.blood-memory/memory.db"
+    }
+}
+
+test "ignores an empty BLOOD_MEMORY_DB" {
+    provide { std.sys.MemFs, std.sys.Env.Test } {
+        std.sys.Fs.make_dir_all("/home/ada")?
+        std.sys.Env.TestControl.set("HOME", "/home/ada")
+        std.sys.Env.TestControl.set("BLOOD_MEMORY_DB", "")
+        assert database_path()? == "/home/ada/.blood-memory/memory.db"
+    }
+}
+
+test "fails without a home folder" {
+    provide { std.sys.MemFs, std.sys.Env.Test } {
+        assert (try database_path()).is_err()
+    }
+}

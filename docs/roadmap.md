@@ -446,7 +446,7 @@ blood pkg add mcp.stdio --caps Stdio
 
 ### 3.2 Choose where the database lives
 
-- [ ] Task done
+- [x] Task done
 
 **Goal:** notes are saved in a private folder, with a way to change the path.
 
