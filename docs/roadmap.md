@@ -600,7 +600,7 @@ blood build -o blood-memory && python3 tests/e2e.py ./blood-memory
 
 ### 4.1 Test a whole conversation
 
-- [ ] Task done
+- [x] Task done
 
 **Do:** write a small `Server` class that starts the program, sends requests and reads replies. Then test: connect, list the tools, save, search, update, list, forget, search again, close.
 
