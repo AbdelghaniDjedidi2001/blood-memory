@@ -103,7 +103,18 @@ pub fn database_path() -> str needs { std.sys.Env, std.sys.Fs } fails { std.sys.
     }
     let folder = std.path.join(home, ".blood-memory")
     if !std.sys.Fs.exists(folder)? {
-        std.sys.Fs.create_dir_mode(folder, 448)?
+        create_private_folder(folder)?
     }
     std.path.join(folder, "memory.db")
+}
+
+/// Creates `folder` with mode `0700`. Two AI apps may start at the same moment on a new computer,
+/// so a folder the other one made in between is fine. Anything else in the way is not.
+priv fn create_private_folder(folder: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let made = try std.sys.Fs.create_dir_mode(folder, 448)
+    if made is .Err(failure) {
+        if failure.kind != .Exists || std.sys.Fs.stat(folder)?.kind != .Dir {
+            fail failure.clone()
+        }
+    }
 }
