@@ -427,7 +427,7 @@ MCP is how an AI app calls tools: it sends one JSON message per line to the prog
 
 ### 3.1 Add the MCP packages
 
-- [ ] Task done
+- [x] Task done
 
 **Files:** `package.blood`, `package.lock`
 
