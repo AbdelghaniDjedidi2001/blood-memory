@@ -1,0 +1,70 @@
+/// Tools layer: describes the five MCP tools, reads their arguments and writes their replies.
+///
+/// It decides nothing itself: every check lives in `memory.rules`.
+namespace memory.tools
+
+/// The five tools, as an AI app sees them in `tools/list`.
+pub fn catalog() -> mcp.Catalog fails { mcp.Error } {
+    let no_outside_world = mcp.Tool.Annotations { open_world_hint: .Some(false) }
+    mcp.Catalog.new(tools: [
+        mcp.Tool.new(
+            "remember",
+            "Save a memory that should outlast this conversation: a note, a decision, a preference or a task. Give a short title and a body that makes sense on its own. Never save passwords, keys, tokens or customer data. If the reply says another memory has the same title, consider update_memory for that one instead.",
+            schema(REMEMBER_SCHEMA)?,
+        ).with_annotations(mcp.Tool.Annotations {
+            read_only_hint: .Some(false),
+            destructive_hint: .Some(false),
+            idempotent_hint: .Some(false),
+            ..no_outside_world.clone()
+        }),
+        mcp.Tool.new(
+            "recall",
+            "Search saved memories by the words in their title or body. Letter case and accents are ignored. Returns the best matches first, each with its id.",
+            schema(RECALL_SCHEMA)?,
+        ).with_annotations(mcp.Tool.Annotations { read_only_hint: .Some(true), ..no_outside_world.clone() }),
+        mcp.Tool.new(
+            "list_memories",
+            "List saved memories, most recently changed first, optionally only those of one project or kind. Use it to see what is saved when there are no words to search for.",
+            schema(LIST_SCHEMA)?,
+        ).with_annotations(mcp.Tool.Annotations { read_only_hint: .Some(true), ..no_outside_world.clone() }),
+        mcp.Tool.new(
+            "update_memory",
+            "Replace the title and body of a saved memory, found by the id that recall or list_memories gave. Its kind and project stay the same.",
+            schema(UPDATE_SCHEMA)?,
+        ).with_annotations(mcp.Tool.Annotations {
+            read_only_hint: .Some(false),
+            destructive_hint: .Some(false),
+            idempotent_hint: .Some(true),
+            ..no_outside_world.clone()
+        }),
+        mcp.Tool.new(
+            "forget",
+            "Hide a saved memory, found by its id, from searches and lists. Use it only when the user asks to forget something.",
+            schema(FORGET_SCHEMA)?,
+        ).with_annotations(mcp.Tool.Annotations {
+            read_only_hint: .Some(false),
+            destructive_hint: .Some(true),
+            ..no_outside_world
+        }),
+    ])?
+}
+
+/// Fills the limits from `memory.rules` into a schema, so the two can't drift apart.
+priv fn schema(template: str) -> mcp.Schema fails { mcp.Error } {
+    let filled = template
+        .replace("MAX_TITLE_CHARS", "${memory.rules.MAX_TITLE_CHARS}")
+        .replace("MAX_BODY_CHARS", "${memory.rules.MAX_BODY_CHARS}")
+        .replace("DEFAULT_LIMIT", "${memory.rules.DEFAULT_LIMIT}")
+        .replace("MAX_LIMIT", "${memory.rules.MAX_LIMIT}")
+    mcp.Schema.parse(filled)?
+}
+
+priv const REMEMBER_SCHEMA: str = r#"{"type":"object","properties":{"title":{"type":"string","minLength":1,"maxLength":MAX_TITLE_CHARS,"description":"A short title, such as Database choice."},"body":{"type":"string","minLength":1,"maxLength":MAX_BODY_CHARS,"description":"What to remember, in full sentences."},"kind":{"type":"string","enum":["note","decision","preference","task"],"default":"note"},"project":{"type":"string","default":"","description":"The project this belongs to. Leave it out for something general."}},"required":["title","body"],"additionalProperties":false}"#
+
+priv const RECALL_SCHEMA: str = r#"{"type":"object","properties":{"query":{"type":"string","minLength":1,"description":"Words to look for."},"limit":{"type":"integer","minimum":1,"maximum":MAX_LIMIT,"default":DEFAULT_LIMIT}},"required":["query"],"additionalProperties":false}"#
+
+priv const LIST_SCHEMA: str = r#"{"type":"object","properties":{"project":{"type":"string","description":"Only this project. Leave it out for every project."},"kind":{"type":"string","enum":["note","decision","preference","task"],"description":"Only this kind. Leave it out for every kind."},"limit":{"type":"integer","minimum":1,"maximum":MAX_LIMIT,"default":DEFAULT_LIMIT}},"additionalProperties":false}"#
+
+priv const UPDATE_SCHEMA: str = r#"{"type":"object","properties":{"id":{"type":"integer","minimum":1},"title":{"type":"string","minLength":1,"maxLength":MAX_TITLE_CHARS},"body":{"type":"string","minLength":1,"maxLength":MAX_BODY_CHARS}},"required":["id","title","body"],"additionalProperties":false}"#
+
+priv const FORGET_SCHEMA: str = r#"{"type":"object","properties":{"id":{"type":"integer","minimum":1}},"required":["id"],"additionalProperties":false}"#

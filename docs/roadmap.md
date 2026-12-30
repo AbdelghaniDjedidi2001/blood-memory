@@ -473,7 +473,7 @@ pub fn database_path() -> str needs { std.sys.Env, std.sys.Fs } fails { std.sys.
 
 ### 3.3 Describe the five tools
 
-- [ ] Task done
+- [x] Task done
 
 **Goal:** an AI app can see what the tools do and what to send.
 

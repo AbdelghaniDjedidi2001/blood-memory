@@ -1,0 +1,26 @@
+namespace memory.tools
+
+test "describes exactly the five tools" {
+    let built = catalog()?
+    let names: Vec<str> = []
+    for tool in built.tools() {
+        names.push(tool.name.clone())
+    }
+    assert names == ["remember", "recall", "list_memories", "update_memory", "forget"]
+}
+
+test "uses the limits of the rules in the schemas" {
+    let built = catalog()?
+    let tools = built.tools()
+    let remember_schema = tools[0].input_schema.as_str()
+    assert remember_schema.contains("\"maxLength\":200")
+    assert remember_schema.contains("\"maxLength\":10000")
+    let recall_schema = tools[1].input_schema.as_str()
+    assert recall_schema.contains("\"maximum\":50")
+    assert recall_schema.contains("\"default\":10")
+    for tool in tools {
+        let text = tool.input_schema.as_str()
+        assert !text.contains("MAX_") && !text.contains("DEFAULT_")
+        assert text.contains("\"additionalProperties\":false")
+    }
+}
