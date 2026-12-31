@@ -718,16 +718,16 @@ If it doesn't connect, run `~/.local/bin/blood-memory` in Terminal. It should wa
 
 ### 5.3 Check it before release
 
-- [ ] Task done
+- [x] Task done
 
 **Do:** Claude Code reviews the whole project and reports before changing anything:
 
-- [ ] No `.db` file, password or personal note anywhere in the history: `git log --all --stat`
-- [ ] SQL only in `src/storage.blood`, and every value passed with `?`
-- [ ] No note text in any log line
-- [ ] No network permission (`.Net`) in `package.blood`
-- [ ] The README's privacy section is still true
-- [ ] A copy freshly downloaded from GitHub builds and passes everything, using only the README
+- [x] No `.db` file, password or personal note anywhere in the history: `git log --all --stat`
+- [x] SQL only in `src/storage.blood`, and every value passed with `?`
+- [x] No note text in any log line
+- [x] No network permission (`.Net`) in `package.blood`
+- [x] The README's privacy section is still true
+- [x] A copy freshly downloaded from GitHub builds and passes everything, using only the README
 
 **Commit:** one commit for each problem fixed. Then: `Finish the release check`
 
