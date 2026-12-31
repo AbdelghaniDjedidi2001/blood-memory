@@ -8,9 +8,6 @@
 
 AI assistants often lose the details between chats: what you decided, what you prefer, what still needs doing. blood-memory gives them a place to save short notes and find them again later. It's written in [Blood](https://github.com/anomalyco/blood), a new programming language.
 
-> [!NOTE]
-> **You can't connect this to an AI app yet.** The MCP server and its five tools work and are tested, but the setup steps for Claude Code and Claude Desktop haven't been written or tried. They come next. See the [roadmap](docs/roadmap.md).
-
 ## How it works
 
 Your AI app starts blood-memory as a small background program and talks to it through [MCP](https://modelcontextprotocol.io), the open protocol AI apps use to call tools.
@@ -113,7 +110,34 @@ You need a Mac with Apple Silicon (M1 or newer) and macOS 15 or later. Blood als
 
 `blood run` starts the same server. It waits silently for messages on stdin; press Control-D to stop it.
 
-### Where notes are kept
+## Connect it to Claude Code
+
+Do this after building the program in [Try it](#try-it), from the same folder.
+
+1. Copy the program to a fixed place:
+
+   ```sh
+   mkdir -p ~/.local/bin
+   cp blood-memory ~/.local/bin/blood-memory
+   ```
+
+2. Add it to Claude Code for all your projects, then check that it says `Connected`:
+
+   ```sh
+   claude mcp add --scope user --transport stdio blood-memory -- "$HOME/.local/bin/blood-memory"
+   claude mcp list
+   ```
+
+3. Start a new Claude Code session and try it:
+   - "Use blood-memory to remember that I prefer short answers."
+   - In **another** new session: "What does blood-memory remember about my preferences?"
+   - "Forget that in blood-memory."
+
+Name blood-memory in your message, because Claude Code also has a memory of its own.
+
+If it doesn't connect, run `~/.local/bin/blood-memory` in a terminal. It should wait silently; press Control-D to stop it. To disconnect it, run `claude mcp remove --scope user blood-memory`. Your notes stay on your computer.
+
+## Where notes are kept
 
 Notes are saved in `~/.blood-memory/memory.db`. The program creates the `.blood-memory` folder so that only your user can open it. To use another file, set `BLOOD_MEMORY_DB` to its path.
 

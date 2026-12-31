@@ -663,7 +663,7 @@ blood build -o blood-memory && python3 tests/e2e.py ./blood-memory
 
 ### 5.1 Connect Claude Code (you)
 
-- [ ] Task done
+- [x] Task done
 
 1. Install the program in a fixed place:
 
