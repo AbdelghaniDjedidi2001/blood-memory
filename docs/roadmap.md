@@ -693,7 +693,7 @@ If it doesn't connect, run `~/.local/bin/blood-memory` in Terminal. It should wa
 
 ### 5.2 Connect Claude Desktop (you)
 
-- [ ] Task done
+- [x] Task done
 
 1. In the menu bar, open Claude > Settings > Developer > Edit Config.
 2. Add this, with your own Mac username. If the file already has `mcpServers`, add only the `blood-memory` part inside it:

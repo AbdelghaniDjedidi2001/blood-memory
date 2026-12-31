@@ -137,6 +137,29 @@ Name blood-memory in your message, because Claude Code also has a memory of its 
 
 If it doesn't connect, run `~/.local/bin/blood-memory` in a terminal. It should wait silently; press Control-D to stop it. To disconnect it, run `claude mcp remove --scope user blood-memory`. Your notes stay on your computer.
 
+## Connect it to Claude Desktop
+
+1. Copy the program to `~/.local/bin`, as in step 1 of [Connect it to Claude Code](#connect-it-to-claude-code).
+2. In the menu bar, open Claude > Settings > Developer > Edit Config.
+3. Add this, with your own Mac username. If the file already has other settings, keep them and add only the `mcpServers` part. If it already has `mcpServers`, add only the `blood-memory` part inside it:
+
+   ```json
+   {
+     "mcpServers": {
+       "blood-memory": {
+         "command": "/Users/YOUR_NAME/.local/bin/blood-memory"
+       }
+     }
+   }
+   ```
+
+   Write the complete path. `~` and `$HOME` may not work here.
+
+4. Quit Claude completely with Command-Q, then open it again.
+5. Ask it to use blood-memory to find a note. Claude Code and Claude Desktop share the same notes.
+
+If it doesn't connect, check that you're signed in, then look in `~/Library/Logs/Claude`.
+
 ## Where notes are kept
 
 Notes are saved in `~/.blood-memory/memory.db`. The program creates the `.blood-memory` folder so that only your user can open it. To use another file, set `BLOOD_MEMORY_DB` to its path.
