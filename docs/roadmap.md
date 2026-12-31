@@ -733,7 +733,7 @@ If it doesn't connect, run `~/.local/bin/blood-memory` in Terminal. It should wa
 
 ### 5.4 Release version 0.1.0 (you)
 
-- [ ] Task done
+- [x] Task done
 
 1. Check that `VERSION` in `src/main.blood` and `version` in `package.blood` are both `0.1.0`.
 2. Ask Claude Code to write `CHANGELOG.md`: what it does, known limits, and that Blood is pre-alpha.
