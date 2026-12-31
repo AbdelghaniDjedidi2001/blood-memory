@@ -171,6 +171,8 @@ blood-memory/
 │   ├── rules.blood           Checks input and limits results
 │   ├── storage.blood         Saves and searches notes
 │   └── *_tests.blood         Tests, beside the code they test
+├── tests/
+│   └── e2e.py                Tests the built program from the outside
 ├── .github/workflows/
 │   └── test.yml              Runs the checks on GitHub for every push
 ├── docs/

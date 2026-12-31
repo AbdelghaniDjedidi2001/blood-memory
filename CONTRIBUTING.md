@@ -18,6 +18,7 @@ Open an issue with what you did, what you expected and what happened. Add your o
    blood check
    blood test
    blood lint
+   blood build -o blood-memory && python3 tests/e2e.py ./blood-memory
    ```
 
 6. Open a pull request that says what changed and why.
